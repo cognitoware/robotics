@@ -26,23 +26,40 @@ Vector operator*(const Matrix& m, const Vector& v) {
   const std::size_t nrows = m.rows_;
   const std::size_t ncols = m.cols_;
   std::vector<double> result(nrows, 0.0);
+  if (nrows == 0 || ncols == 0) {
+    return Vector(std::move(result));
+  }
   const double* mp = m.m_.data();
   const double* vp = v.a_.data();
   double* rp = result.data();
 
   if (m.row_based_) {
-    for (std::size_t row = 0; row < nrows; ++row) {
-      const double* m_row = mp + row * ncols;
-      double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
-      std::size_t col = 0;
-      for (; col + 4 <= ncols; col += 4) {
-        s0 += m_row[col + 0] * vp[col + 0];
-        s1 += m_row[col + 1] * vp[col + 1];
-        s2 += m_row[col + 2] * vp[col + 2];
-        s3 += m_row[col + 3] * vp[col + 3];
+    std::size_t row = 0;
+    for (; row + 4 <= nrows; row += 4) {
+      const double* m_row0 = mp + (row + 0) * ncols;
+      const double* m_row1 = mp + (row + 1) * ncols;
+      const double* m_row2 = mp + (row + 2) * ncols;
+      const double* m_row3 = mp + (row + 3) * ncols;
+      double s0 = 0.0;
+      double s1 = 0.0;
+      double s2 = 0.0;
+      double s3 = 0.0;
+      for (std::size_t col = 0; col < ncols; ++col) {
+        const double vc = vp[col];
+        s0 += m_row0[col] * vc;
+        s1 += m_row1[col] * vc;
+        s2 += m_row2[col] * vc;
+        s3 += m_row3[col] * vc;
       }
-      double value = (s0 + s1) + (s2 + s3);
-      for (; col < ncols; ++col) {
+      rp[row + 0] = s0;
+      rp[row + 1] = s1;
+      rp[row + 2] = s2;
+      rp[row + 3] = s3;
+    }
+    for (; row < nrows; ++row) {
+      const double* m_row = mp + row * ncols;
+      double value = 0.0;
+      for (std::size_t col = 0; col < ncols; ++col) {
         value += m_row[col] * vp[col];
       }
       rp[row] = value;

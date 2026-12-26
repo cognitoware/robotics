@@ -56,6 +56,12 @@ TEST(VectorTest, ops1) {
   ASSERT_EQ(VT1(6.0), v5);
 }
 
+TEST(VectorTest, dotSummationOrder) {
+  Vector v1({1e16, 1.0, -1e16, 1.0});
+  Vector v2({1.0, 0.0, 1.0, 1.0});
+  ASSERT_EQ(1.0, v1.Dot(v2));
+}
+
 }  // namespace data
 }  // namespace math
 }  // namespace cognitoware

@@ -145,6 +145,9 @@ Matrix Matrix::operator*(const Matrix& that) const {
   const std::size_t k_dim = cols_;
   const std::size_t n = that.cols_;
   Matrix result(m, n);
+  if (m == 0 || k_dim == 0 || n == 0) {
+    return result;
+  }
   const double* a = m_.data();
   const double* b = that.m_.data();
   double* c = result.m_.data();
@@ -165,18 +168,32 @@ Matrix Matrix::operator*(const Matrix& that) const {
     for (std::size_t row = 0; row < m; ++row) {
       double* c_row = c + row * n;
       const double* a_row = a + row * k_dim;
-      for (std::size_t col = 0; col < n; ++col) {
-        const double* b_col = b + col * k_dim;
-        double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
-        std::size_t k = 0;
-        for (; k + 4 <= k_dim; k += 4) {
-          s0 += a_row[k + 0] * b_col[k + 0];
-          s1 += a_row[k + 1] * b_col[k + 1];
-          s2 += a_row[k + 2] * b_col[k + 2];
-          s3 += a_row[k + 3] * b_col[k + 3];
+      std::size_t col = 0;
+      for (; col + 4 <= n; col += 4) {
+        const double* b_col0 = b + (col + 0) * k_dim;
+        const double* b_col1 = b + (col + 1) * k_dim;
+        const double* b_col2 = b + (col + 2) * k_dim;
+        const double* b_col3 = b + (col + 3) * k_dim;
+        double sum0 = 0.0;
+        double sum1 = 0.0;
+        double sum2 = 0.0;
+        double sum3 = 0.0;
+        for (std::size_t k = 0; k < k_dim; ++k) {
+          const double aik = a_row[k];
+          sum0 += aik * b_col0[k];
+          sum1 += aik * b_col1[k];
+          sum2 += aik * b_col2[k];
+          sum3 += aik * b_col3[k];
         }
-        double sum = (s0 + s1) + (s2 + s3);
-        for (; k < k_dim; ++k) {
+        c_row[col + 0] = sum0;
+        c_row[col + 1] = sum1;
+        c_row[col + 2] = sum2;
+        c_row[col + 3] = sum3;
+      }
+      for (; col < n; ++col) {
+        const double* b_col = b + col * k_dim;
+        double sum = 0.0;
+        for (std::size_t k = 0; k < k_dim; ++k) {
           sum += a_row[k] * b_col[k];
         }
         c_row[col] = sum;
@@ -195,14 +212,20 @@ Matrix Matrix::operator*(const Matrix& that) const {
       }
     }
   } else {
+    std::vector<double> col_buf(m);
+    double* cb = col_buf.data();
     for (std::size_t col = 0; col < n; ++col) {
+      std::fill(cb, cb + m, 0.0);
       const double* b_col = b + col * k_dim;
       for (std::size_t k = 0; k < k_dim; ++k) {
         const double bkc = b_col[k];
         const double* a_col = a + k * m;
         for (std::size_t row = 0; row < m; ++row) {
-          c[row * n + col] += a_col[row] * bkc;
+          cb[row] += a_col[row] * bkc;
         }
+      }
+      for (std::size_t row = 0; row < m; ++row) {
+        c[row * n + col] = cb[row];
       }
     }
   }
