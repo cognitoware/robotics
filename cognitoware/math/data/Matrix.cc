@@ -141,11 +141,91 @@ Matrix Matrix::operator*(const Matrix& that) const {
   if (cols_ != that.rows_) {
     throw std::runtime_error("Matrix sizes not compatible.");
   }
-  Matrix result(rows_, that.cols_);
-  for (std::size_t col = 0; col < that.cols_; col++) {
-    for (std::size_t row = 0; row < rows_; row++) {
-      for (std::size_t k = 0; k < cols_; k++) {
-        result.m_[result.GetIndex(row, col)] += at(row, k) * that.at(k, col);
+  const std::size_t m = rows_;
+  const std::size_t k_dim = cols_;
+  const std::size_t n = that.cols_;
+  Matrix result(m, n);
+  if (m == 0 || k_dim == 0 || n == 0) {
+    return result;
+  }
+  const double* a = m_.data();
+  const double* b = that.m_.data();
+  double* c = result.m_.data();
+
+  if (row_based_ && that.row_based_) {
+    for (std::size_t row = 0; row < m; ++row) {
+      double* c_row = c + row * n;
+      const double* a_row = a + row * k_dim;
+      for (std::size_t k = 0; k < k_dim; ++k) {
+        const double aik = a_row[k];
+        const double* b_row = b + k * n;
+        for (std::size_t col = 0; col < n; ++col) {
+          c_row[col] += aik * b_row[col];
+        }
+      }
+    }
+  } else if (row_based_ && !that.row_based_) {
+    for (std::size_t row = 0; row < m; ++row) {
+      double* c_row = c + row * n;
+      const double* a_row = a + row * k_dim;
+      std::size_t col = 0;
+      for (; col + 4 <= n; col += 4) {
+        const double* b_col0 = b + (col + 0) * k_dim;
+        const double* b_col1 = b + (col + 1) * k_dim;
+        const double* b_col2 = b + (col + 2) * k_dim;
+        const double* b_col3 = b + (col + 3) * k_dim;
+        double sum0 = 0.0;
+        double sum1 = 0.0;
+        double sum2 = 0.0;
+        double sum3 = 0.0;
+        for (std::size_t k = 0; k < k_dim; ++k) {
+          const double aik = a_row[k];
+          sum0 += aik * b_col0[k];
+          sum1 += aik * b_col1[k];
+          sum2 += aik * b_col2[k];
+          sum3 += aik * b_col3[k];
+        }
+        c_row[col + 0] = sum0;
+        c_row[col + 1] = sum1;
+        c_row[col + 2] = sum2;
+        c_row[col + 3] = sum3;
+      }
+      for (; col < n; ++col) {
+        const double* b_col = b + col * k_dim;
+        double sum = 0.0;
+        for (std::size_t k = 0; k < k_dim; ++k) {
+          sum += a_row[k] * b_col[k];
+        }
+        c_row[col] = sum;
+      }
+    }
+  } else if (!row_based_ && that.row_based_) {
+    for (std::size_t k = 0; k < k_dim; ++k) {
+      const double* a_col = a + k * m;
+      const double* b_row = b + k * n;
+      for (std::size_t row = 0; row < m; ++row) {
+        const double aik = a_col[row];
+        double* c_row = c + row * n;
+        for (std::size_t col = 0; col < n; ++col) {
+          c_row[col] += aik * b_row[col];
+        }
+      }
+    }
+  } else {
+    std::vector<double> col_buf(m);
+    double* cb = col_buf.data();
+    for (std::size_t col = 0; col < n; ++col) {
+      std::fill(cb, cb + m, 0.0);
+      const double* b_col = b + col * k_dim;
+      for (std::size_t k = 0; k < k_dim; ++k) {
+        const double bkc = b_col[k];
+        const double* a_col = a + k * m;
+        for (std::size_t row = 0; row < m; ++row) {
+          cb[row] += a_col[row] * bkc;
+        }
+      }
+      for (std::size_t row = 0; row < m; ++row) {
+        c[row * n + col] = cb[row];
       }
     }
   }
@@ -279,12 +359,13 @@ Matrix Matrix::LUDecompositionByGE(int* p_swap_count,
       std::size_t ik = m.GetIndex(pivot[i], k);
       m.m_[ik] /= m_kk;
     }
+    double* m_data = m.m_.data();
+    const double* row_k = m_data + pivot[k] * n;
     for (std::size_t i = k + 1; i < n; i++) {
-      double m_ik = m.at(pivot[i], k);
+      double* row_i = m_data + pivot[i] * n;
+      const double m_ik = row_i[k];
       for (std::size_t j = k + 1; j < n; j++) {
-        double m_kj = m.at(pivot[k], j);
-        std::size_t ij = m.GetIndex(pivot[i], j);
-        m.m_[ij] -= m_ik * m_kj;
+        row_i[j] -= m_ik * row_k[j];
       }
     }
   }
