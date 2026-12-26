@@ -23,15 +23,40 @@ Vector operator*(const Matrix& m, const Vector& v) {
                   << "(" << m << " * " << v << ")";
     throw std::runtime_error(error_message.str());
   }
-  std::vector<double> result(m.rows());
-  for (std::size_t row = 0; row < m.rows(); row++) {
-    double value = 0.0;
-    for (std::size_t col = 0; col < m.cols(); col++) {
-      value += m.at(row, col) * v[col];
+  const std::size_t nrows = m.rows_;
+  const std::size_t ncols = m.cols_;
+  std::vector<double> result(nrows, 0.0);
+  const double* mp = m.m_.data();
+  const double* vp = v.a_.data();
+  double* rp = result.data();
+
+  if (m.row_based_) {
+    for (std::size_t row = 0; row < nrows; ++row) {
+      const double* m_row = mp + row * ncols;
+      double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+      std::size_t col = 0;
+      for (; col + 4 <= ncols; col += 4) {
+        s0 += m_row[col + 0] * vp[col + 0];
+        s1 += m_row[col + 1] * vp[col + 1];
+        s2 += m_row[col + 2] * vp[col + 2];
+        s3 += m_row[col + 3] * vp[col + 3];
+      }
+      double value = (s0 + s1) + (s2 + s3);
+      for (; col < ncols; ++col) {
+        value += m_row[col] * vp[col];
+      }
+      rp[row] = value;
     }
-    result[row] = value;
+  } else {
+    for (std::size_t col = 0; col < ncols; ++col) {
+      const double vc = vp[col];
+      const double* m_col = mp + col * nrows;
+      for (std::size_t row = 0; row < nrows; ++row) {
+        rp[row] += m_col[row] * vc;
+      }
+    }
   }
-  return Vector(result);
+  return Vector(std::move(result));
 }
 
 Vector operator*(const Vector& v, const Matrix& m) {

@@ -53,6 +53,8 @@ protected:
 
 private:
   std::vector<double> a_;
+
+  friend Vector operator*(const Matrix& m, const Vector& v);
 };
 
 std::ostream& operator<<(std::ostream& os, const Vector& v);

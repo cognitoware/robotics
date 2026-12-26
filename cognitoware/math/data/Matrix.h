@@ -71,6 +71,7 @@ private:
   bool row_based_ = true;
 
   friend Matrix operator*(double scalar, const Matrix& m);
+  friend Vector operator*(const Matrix& m, const Vector& v);
 };
 
 std::ostream& operator<<(std::ostream& os, const Matrix& v);

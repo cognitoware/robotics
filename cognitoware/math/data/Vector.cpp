@@ -34,13 +34,22 @@ Vector::~Vector() {
 }
 
 double Vector::Dot(const Vector& v2) const {
-  const Vector& v1 = *this;
-  double result = 0.0;
-  for (std::size_t i = 0; i < v1.order(); i++) {
-    result += v1.a_[i] * v2.a_[i];
+  const std::size_t n = a_.size();
+  const double* p1 = a_.data();
+  const double* p2 = v2.a_.data();
+  double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+  std::size_t i = 0;
+  for (; i + 4 <= n; i += 4) {
+    s0 += p1[i + 0] * p2[i + 0];
+    s1 += p1[i + 1] * p2[i + 1];
+    s2 += p1[i + 2] * p2[i + 2];
+    s3 += p1[i + 3] * p2[i + 3];
+  }
+  double result = (s0 + s1) + (s2 + s3);
+  for (; i < n; ++i) {
+    result += p1[i] * p2[i];
   }
   return result;
-
 }
 
 std::size_t Vector::order() const {
